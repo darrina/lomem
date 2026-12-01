@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine.url import make_url
 
 from lomem import create_app
 
@@ -242,9 +243,10 @@ def test_persistence_export_and_replace_import(client):
     assert info_body["backend"] in {"sqlite", "iris"}
     assert "database_url" not in info_body
     if info_body["backend"] == "iris":
-        assert info_body["host"] == "localhost"
-        assert info_body["port"] == 1972
-        assert info_body["database"] == "USER"
+        configured = make_url(os.environ["LOMEM_DB_URL"])
+        assert info_body["host"] == configured.host
+        assert info_body["port"] == configured.port
+        assert info_body["database"] == configured.database
     else:
         assert info_body["host"] is None
         assert info_body["port"] is None
