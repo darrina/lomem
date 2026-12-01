@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, create_engine, func
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 
@@ -23,6 +24,15 @@ def _normalize_timestamp(value: str | datetime) -> datetime:
         return value
     normalized = value.replace("Z", "+00:00")
     return datetime.fromisoformat(normalized)
+
+
+def _database_location(database_url: str) -> dict[str, Any]:
+    url = make_url(database_url)
+    return {
+        "host": url.host,
+        "port": url.port,
+        "database": url.database,
+    }
 
 
 def build_database_url(backend: str, db_path: str, db_url: str | None) -> str:
@@ -110,10 +120,10 @@ class Storage:
     def init_schema(self) -> None:
         Base.metadata.create_all(self.engine)
 
-    def backend_info(self) -> dict[str, str]:
+    def backend_info(self) -> dict[str, Any]:
         return {
             "backend": self.config.backend.lower(),
-            "database_url": self.database_url,
+            **_database_location(self.database_url),
         }
 
     def record_event(self, run_id: str | None, event_type: str, payload: dict[str, Any]) -> None:

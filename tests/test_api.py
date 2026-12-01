@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine.url import make_url
 
 from lomem import create_app
 
@@ -240,6 +241,20 @@ def test_persistence_export_and_replace_import(client):
     info_body = info_response.get_json()
     assert info_response.status_code == 200
     assert info_body["backend"] in {"sqlite", "iris"}
+    assert "database_url" not in info_body
+    if info_body["backend"] == "iris":
+        configured = make_url(os.environ["LOMEM_DB_URL"])
+        assert info_body["host"] == configured.host
+        assert info_body["port"] == configured.port
+        assert info_body["database"] == configured.database
+    else:
+        assert info_body["host"] is None
+        assert info_body["port"] is None
+        assert str(info_body["database"]).endswith("lomem-test.db")
+    info_text = info_response.get_data(as_text=True)
+    assert "_SYSTEM" not in info_text
+    assert "SYS@" not in info_text
+    assert ":SYS" not in info_text
 
     export_response = client.get("/api/persistence/export")
     export_body = export_response.get_json()
@@ -247,6 +262,12 @@ def test_persistence_export_and_replace_import(client):
     assert export_body["format"] == "lomem-persistence-bundle"
     assert export_body["counts"]["runs"] == 1
     assert export_body["counts"]["feedback"] == 1
+    assert export_body["database"] == info_body
+    export_text = export_response.get_data(as_text=True)
+    assert "database_url" not in export_text
+    assert "_SYSTEM" not in export_text
+    assert "SYS@" not in export_text
+    assert ":SYS" not in export_text
 
     client.post(
         "/api/runs",

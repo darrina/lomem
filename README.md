@@ -180,12 +180,13 @@ Returns a phase-3 stability snapshot:
 - overall primary-score mean and standard deviation
 
 ### `GET /api/persistence/info`
-Returns the active persistence backend and SQLAlchemy URL.
+Returns the active persistence backend and database location (`host`, `port`, and `database`). Usernames, passwords, and the raw SQLAlchemy URL are omitted.
 
 ### `GET /api/persistence/export`
 Exports database state as a portable bundle:
 
 - format/version metadata
+- database location without credentials
 - row counts
 - runs/events/feedback datasets
 
