@@ -62,11 +62,13 @@ uv run --python 3.12 --extra dev pytest -q
 ```
 
 CI runs the same matrix in GitHub Actions via `.github/workflows/ci-test-matrix.yml`.
-To enforce tests before merge, set branch protection for `main` and require the `CI Test Matrix / tests` status check.
+Iris cases run in the `tests (iris)` job, which installs the iris extra and sets `LOMEM_DB_URL`.
+Without that dialect and URL they skip, so the command above passes on a machine that only has the dev extra.
+To enforce tests before merge, set branch protection for `main` and require the `tests (sqlite)` and `tests (iris)` status checks.
 
 ## Data and persistence
 
-- Dataset catalog: `data/scenarios.json`
+- Dataset catalog: `src/lomem/data/scenarios.json` (shipped in the package)
 - Local run/telemetry database: configured by `LOMEM_DB_BACKEND` + `LOMEM_DB_PATH`/`LOMEM_DB_URL`
 
 ## API contracts (prototype)

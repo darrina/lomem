@@ -2,8 +2,9 @@ import os
 from pathlib import Path
 
 
+PACKAGE_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATA_PATH = REPO_ROOT / "data" / "scenarios.json"
+DEFAULT_DATA_PATH = PACKAGE_ROOT / "data" / "scenarios.json"
 DEFAULT_DB_PATH = REPO_ROOT / "data" / "lomem.db"
 
 
