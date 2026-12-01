@@ -17,12 +17,19 @@ class ValidationError(Exception):
         self.errors = errors or {}
 
 
+def _require_json_object(payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict) or not payload:
+        raise ValidationError("Request body must be a JSON object.")
+    return payload
+
+
 def _read_number(inputs: dict[str, Any], field: str, minimum: float, maximum: float) -> float:
     if field not in inputs:
         raise ValidationError("Input validation failed.", {field: "This field is required."})
 
     value = inputs[field]
-    if not isinstance(value, (int, float)):
+    # bool is an int subclass, but JSON true/false are not numeric inputs.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValidationError("Input validation failed.", {field: "Must be a number."})
     if not minimum <= float(value) <= maximum:
         raise ValidationError(
@@ -45,8 +52,7 @@ def validate_run_payload(
     payload: dict[str, Any] | None,
     dataset_index: dict[str, dict[str, Any]],
 ) -> tuple[str, str, RunInputs]:
-    if not payload:
-        raise ValidationError("Request body must be a JSON object.")
+    payload = _require_json_object(payload)
 
     dataset_id = payload.get("dataset_id")
     scenario_id = payload.get("scenario_id")
@@ -76,8 +82,7 @@ def validate_run_payload(
 
 
 def validate_feedback_payload(payload: dict[str, Any] | None) -> tuple[str, int, str]:
-    if not payload:
-        raise ValidationError("Request body must be a JSON object.")
+    payload = _require_json_object(payload)
 
     run_id = payload.get("run_id")
     rating = payload.get("rating")
@@ -87,7 +92,7 @@ def validate_feedback_payload(payload: dict[str, Any] | None) -> tuple[str, int,
     if not isinstance(run_id, str) or not run_id.strip():
         errors["run_id"] = "run_id is required."
 
-    if not isinstance(rating, int) or not 1 <= rating <= 5:
+    if isinstance(rating, bool) or not isinstance(rating, int) or not 1 <= rating <= 5:
         errors["rating"] = "rating must be an integer between 1 and 5."
 
     if not isinstance(comment, str):
@@ -104,8 +109,7 @@ def validate_feedback_payload(payload: dict[str, Any] | None) -> tuple[str, int,
 def validate_feedback_v2_payload(
     payload: dict[str, Any] | None,
 ) -> tuple[str, int, str, str, bool]:
-    if not payload:
-        raise ValidationError("Request body must be a JSON object.")
+    payload = _require_json_object(payload)
 
     run_id = payload.get("run_id")
     rating = payload.get("rating")
@@ -117,7 +121,7 @@ def validate_feedback_v2_payload(
     if not isinstance(run_id, str) or not run_id.strip():
         errors["run_id"] = "run_id is required."
 
-    if not isinstance(rating, int) or not 1 <= rating <= 5:
+    if isinstance(rating, bool) or not isinstance(rating, int) or not 1 <= rating <= 5:
         errors["rating"] = "rating must be an integer between 1 and 5."
 
     if not isinstance(comment, str):
@@ -140,8 +144,7 @@ def validate_feedback_v2_payload(
 
 
 def validate_compare_payload(payload: dict[str, Any] | None) -> list[str]:
-    if not payload:
-        raise ValidationError("Request body must be a JSON object.")
+    payload = _require_json_object(payload)
 
     run_ids = payload.get("run_ids")
     errors: dict[str, str] = {}
@@ -157,7 +160,11 @@ def validate_compare_payload(payload: dict[str, Any] | None) -> list[str]:
             for index, run_id in enumerate(run_ids):
                 if not isinstance(run_id, str) or not run_id.strip():
                     errors[f"run_ids[{index}]"] = "Each run_id must be a non-empty string."
-        if len(set(run_ids)) != len(run_ids):
+        try:
+            has_duplicates = len(set(run_ids)) != len(run_ids)
+        except TypeError:
+            has_duplicates = False
+        if has_duplicates:
             errors["run_ids_unique"] = "run_ids must be unique."
 
     if errors:
@@ -170,8 +177,7 @@ def validate_batch_payload(
     payload: dict[str, Any] | None,
     dataset_index: dict[str, dict[str, Any]],
 ) -> tuple[str, str, str, list[RunInputs]]:
-    if not payload:
-        raise ValidationError("Request body must be a JSON object.")
+    payload = _require_json_object(payload)
 
     dataset_id = payload.get("dataset_id")
     scenario_id = payload.get("scenario_id")
@@ -223,8 +229,7 @@ def validate_batch_payload(
 
 
 def validate_persistence_import_payload(payload: dict[str, Any] | None) -> tuple[str, dict[str, Any]]:
-    if not payload:
-        raise ValidationError("Request body must be a JSON object.")
+    payload = _require_json_object(payload)
 
     mode = payload.get("mode", "merge")
     bundle = payload.get("bundle")

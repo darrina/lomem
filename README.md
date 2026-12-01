@@ -53,9 +53,9 @@ python -m pip install -e ".[iris]"
 
 ## Test matrix
 
-`tests/test_api.py` runs as a backend matrix (`sqlite` + `iris`) via a parametrized fixture, so each API test executes once per backend.
+`tests/test_api.py` runs as a backend matrix (`sqlite` + `iris`) via a parametrized fixture, so each API test executes once per backend. IRIS cases skip when `sqlalchemy-iris` is not installed.
 
-Run the full matrix:
+Run the suite locally (IRIS cases skip without the IRIS driver):
 
 ```bash
 uv run --python 3.12 --extra dev pytest -q
