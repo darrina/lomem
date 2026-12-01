@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -11,14 +12,28 @@ def client(tmp_path, request):
     app_config = {
         "TESTING": True,
         "LOMEM_DB_BACKEND": backend,
-        "LOMEM_DATA_PATH": str(Path(__file__).resolve().parents[1] / "data" / "scenarios.json"),
+        "LOMEM_DATA_PATH": str(
+            Path(__file__).resolve().parents[1] / "src" / "lomem" / "data" / "scenarios.json"
+        ),
     }
     if backend == "sqlite":
         app_config["LOMEM_DB_PATH"] = str(tmp_path / "lomem-test.db")
         app_config["LOMEM_DB_URL"] = None
     else:
+        # CI's iris job installs sqlalchemy-iris and sets LOMEM_DB_URL, so these
+        # cases still run there. A local `uv run --extra dev` has neither.
+        pytest.importorskip(
+            "sqlalchemy_iris",
+            reason=(
+                "sqlalchemy.dialects:iris is unavailable; install the iris extra "
+                "(sqlalchemy-iris) and set LOMEM_DB_URL to an iris:// URL"
+            ),
+        )
+        iris_url = os.environ.get("LOMEM_DB_URL", "").strip()
+        if not iris_url.startswith("iris:"):
+            pytest.skip("IRIS backend tests require LOMEM_DB_URL to be set to an iris:// URL")
         app_config["LOMEM_DB_PATH"] = str(tmp_path / "unused-iris-path.db")
-        app_config["LOMEM_DB_URL"] = "iris://_SYSTEM:SYS@localhost:1972/USER"
+        app_config["LOMEM_DB_URL"] = iris_url
 
     app = create_app(app_config)
     test_client = app.test_client()
