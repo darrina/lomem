@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lomem"
 version = "0.1.0"
-description = "LoMem Phase 1 MVP prototype"
+description = "Phase 3 prototype of an incremental-view update agentic memory system"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -20,6 +20,12 @@ dev = [
 iris = [
   "sqlalchemy-iris>=0.16.0",
 ]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lomem = ["templates/*", "data/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

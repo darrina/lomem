@@ -29,7 +29,7 @@ def test_load_catalog_rejects_a_missing_dataset_list(tmp_path, payload):
 
 
 def test_packaged_scenario_catalog_indexes_both_scenarios():
-    catalog_path = Path(__file__).resolve().parents[1] / "data" / "scenarios.json"
+    catalog_path = Path(__file__).resolve().parents[1] / "src" / "lomem" / "data" / "scenarios.json"
     index = build_index(load_catalog(str(catalog_path)))
 
     scenarios = index["minimal-baseline"]["scenarios"]

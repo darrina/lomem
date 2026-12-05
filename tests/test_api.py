@@ -1,7 +1,8 @@
-import importlib.util
+import os
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine.url import make_url
 
 from lomem import create_app
 
@@ -29,20 +30,31 @@ def _post_run(client, scenario_id="alpha-stability", **overrides):
 @pytest.fixture(params=["sqlite", "iris"], ids=["backend-sqlite", "backend-iris"])
 def client(tmp_path, request):
     backend = request.param
-    if backend == "iris" and importlib.util.find_spec("sqlalchemy_iris") is None:
-        pytest.skip("sqlalchemy-iris is not installed")
-
     app_config = {
         "TESTING": True,
         "LOMEM_DB_BACKEND": backend,
-        "LOMEM_DATA_PATH": str(Path(__file__).resolve().parents[1] / "data" / "scenarios.json"),
+        "LOMEM_DATA_PATH": str(
+            Path(__file__).resolve().parents[1] / "src" / "lomem" / "data" / "scenarios.json"
+        ),
     }
     if backend == "sqlite":
         app_config["LOMEM_DB_PATH"] = str(tmp_path / "lomem-test.db")
         app_config["LOMEM_DB_URL"] = None
     else:
+        # CI's iris job installs sqlalchemy-iris and sets LOMEM_DB_URL, so these
+        # cases still run there. A local `uv run --extra dev` has neither.
+        pytest.importorskip(
+            "sqlalchemy_iris",
+            reason=(
+                "sqlalchemy.dialects:iris is unavailable; install the iris extra "
+                "(sqlalchemy-iris) and set LOMEM_DB_URL to an iris:// URL"
+            ),
+        )
+        iris_url = os.environ.get("LOMEM_DB_URL", "").strip()
+        if not iris_url.startswith("iris:"):
+            pytest.skip("IRIS backend tests require LOMEM_DB_URL to be set to an iris:// URL")
         app_config["LOMEM_DB_PATH"] = str(tmp_path / "unused-iris-path.db")
-        app_config["LOMEM_DB_URL"] = "iris://_SYSTEM:SYS@localhost:1972/USER"
+        app_config["LOMEM_DB_URL"] = iris_url
 
     app = create_app(app_config)
     test_client = app.test_client()
@@ -249,6 +261,20 @@ def test_persistence_export_and_replace_import(client):
     info_body = info_response.get_json()
     assert info_response.status_code == 200
     assert info_body["backend"] in {"sqlite", "iris"}
+    assert "database_url" not in info_body
+    if info_body["backend"] == "iris":
+        configured = make_url(os.environ["LOMEM_DB_URL"])
+        assert info_body["host"] == configured.host
+        assert info_body["port"] == configured.port
+        assert info_body["database"] == configured.database
+    else:
+        assert info_body["host"] is None
+        assert info_body["port"] is None
+        assert str(info_body["database"]).endswith("lomem-test.db")
+    info_text = info_response.get_data(as_text=True)
+    assert "_SYSTEM" not in info_text
+    assert "SYS@" not in info_text
+    assert ":SYS" not in info_text
 
     export_response = client.get("/api/persistence/export")
     export_body = export_response.get_json()
@@ -256,6 +282,12 @@ def test_persistence_export_and_replace_import(client):
     assert export_body["format"] == "lomem-persistence-bundle"
     assert export_body["counts"]["runs"] == 1
     assert export_body["counts"]["feedback"] == 1
+    assert export_body["database"] == info_body
+    export_text = export_response.get_data(as_text=True)
+    assert "database_url" not in export_text
+    assert "_SYSTEM" not in export_text
+    assert "SYS@" not in export_text
+    assert ":SYS" not in export_text
 
     client.post(
         "/api/runs",

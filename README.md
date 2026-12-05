@@ -53,20 +53,22 @@ python -m pip install -e ".[iris]"
 
 ## Test matrix
 
-`tests/test_api.py` runs as a backend matrix (`sqlite` + `iris`) via a parametrized fixture, so each API test executes once per backend. IRIS cases skip when `sqlalchemy-iris` is not installed.
+`tests/test_api.py` runs as a backend matrix (`sqlite` + `iris`) via a parametrized fixture, so each API test executes once per backend.
 
-Run the suite locally (IRIS cases skip without the IRIS driver):
+Run the suite locally (IRIS cases skip unless `sqlalchemy-iris` is installed and `LOMEM_DB_URL` is an `iris://` URL):
 
 ```bash
 uv run --python 3.12 --extra dev pytest -q
 ```
 
 CI runs the same matrix in GitHub Actions via `.github/workflows/ci-test-matrix.yml`.
-To enforce tests before merge, set branch protection for `main` and require the `CI Test Matrix / tests` status check.
+Iris cases run in the `tests (iris)` job, which installs the iris extra and sets `LOMEM_DB_URL`.
+Without that dialect and URL they skip, so the command above passes on a machine that only has the dev extra.
+To enforce tests before merge, set branch protection for `main` and require the `tests (sqlite)` and `tests (iris)` status checks.
 
 ## Data and persistence
 
-- Dataset catalog: `data/scenarios.json`
+- Dataset catalog: `src/lomem/data/scenarios.json` (shipped in the package)
 - Local run/telemetry database: configured by `LOMEM_DB_BACKEND` + `LOMEM_DB_PATH`/`LOMEM_DB_URL`
 
 ## API contracts (prototype)
@@ -178,12 +180,13 @@ Returns a phase-3 stability snapshot:
 - overall primary-score mean and standard deviation
 
 ### `GET /api/persistence/info`
-Returns the active persistence backend and SQLAlchemy URL.
+Returns the active persistence backend and database location (`host`, `port`, and `database`). Usernames, passwords, and the raw SQLAlchemy URL are omitted.
 
 ### `GET /api/persistence/export`
 Exports database state as a portable bundle:
 
 - format/version metadata
+- database location without credentials
 - row counts
 - runs/events/feedback datasets
 
