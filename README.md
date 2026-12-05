@@ -55,7 +55,7 @@ python -m pip install -e ".[iris]"
 
 `tests/test_api.py` runs as a backend matrix (`sqlite` + `iris`) via a parametrized fixture, so each API test executes once per backend.
 
-Run the full matrix:
+Run the suite locally (IRIS cases skip unless `sqlalchemy-iris` is installed and `LOMEM_DB_URL` is an `iris://` URL):
 
 ```bash
 uv run --python 3.12 --extra dev pytest -q
